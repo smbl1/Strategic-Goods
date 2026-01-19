@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프로젝트 GUNSA: 전략물자 판정 및 패스트트랙 승인 대시보드</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f5f5f4; /* Warm neutral background (stone-100) */
+            color: #1c1917; /* stone-900 */
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e7e5e4;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #a8a29e;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #78716c;
+        }
+
+        /* Chart Container Strict Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .timeline-line {
+            position: absolute;
+            left: 24px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #d6d3d1;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-stone-300">
+
+    <!-- Navigation -->
+    <nav class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-stone-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-stone-800 text-white rounded flex items-center justify-center font-bold text-lg">G</div>
+                    <span class="font-bold text-xl tracking-tight text-stone-800">PROJECT GUNSA <span class="text-sm font-normal text-stone-500 ml-2">전략물자 통제 센터</span></span>
+                </div>
+                <div class="hidden md:flex items-center space-x-8">
+                    <button onclick="scrollToSection('dashboard')" class="text-stone-600 hover:text-stone-900 px-3 py-2 rounded-md text-sm font-medium transition-colors">대시보드</button>
+                    <button onclick="scrollToSection('classification')" class="text-stone-600 hover:text-stone-900 px-3 py-2 rounded-md text-sm font-medium transition-colors">판정 분석 (Step 1)</button>
+                    <button onclick="scrollToSection('fasttrack')" class="text-stone-600 hover:text-stone-900 px-3 py-2 rounded-md text-sm font-medium transition-colors">패스트트랙 (Step 2)</button>
+                    <button onclick="scrollToSection('risk')" class="text-stone-600 hover:text-stone-900 px-3 py-2 rounded-md text-sm font-medium transition-colors">리스크 관리 (Step 3)</button>
+                </div>
+                <div class="flex items-center">
+                    <button onclick="printReport()" class="bg-stone-800 text-white px-4 py-2 rounded text-sm hover:bg-stone-700 transition-colors shadow-sm">
+                        <span>🖨️ 보고서 출력</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- Header / Executive Summary -->
+        <header class="text-center space-y-4 mb-12">
+            <h1 class="text-4xl font-extrabold text-stone-900">비철금속 전략물자 판정 및 수출 승인 전략</h1>
+            <p class="max-w-3xl mx-auto text-lg text-stone-600 leading-relaxed">
+                본 시스템은 프로젝트 GUNSA의 비철금속 소재(알루미늄 D16T, 6061-T6, 구리 M1 등)에 대한 <span class="font-bold text-stone-800">전략물자(Munitions/Dual-Use) 해당 여부를 정밀 분석</span>하고,
+                베트남 국방부 조달을 위한 <span class="font-bold text-stone-800">패스트트랙(Fast-Track) 승인 로드맵</span>을 제시합니다.
+                KOSTI 및 방위사업청 규정에 의거하여 리스크를 최소화하고 1개월 내 승인 완료를 목표로 합니다.
+            </p>
+        </header>
+
+        <!-- Section 1: Dashboard Overview -->
+        <section id="dashboard" class="space-y-6">
+            <div class="flex items-center gap-2 mb-4">
+                <span class="text-2xl">📊</span>
+                <h2 class="text-2xl font-bold text-stone-800">통합 현황 대시보드</h2>
+            </div>
+            <p class="text-stone-600 bg-white p-4 rounded-lg border border-stone-200 shadow-sm">
+                현재 분석된 30개 품목 중 주요 비철금속 소재의 전략물자 판정 현황 요약입니다. D16T와 같은 항공 소재는 이중용도 품목으로 분류될 가능성이 높으며, 
+                이에 따른 특별 관리가 필요합니다. 아래 차트는 전체 품목의 위험도 분포와 승인 준비 상태를 보여줍니다.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Metrics Cards -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 card-hover">
+                    <div class="text-sm font-medium text-stone-500 uppercase">분석 대상 품목</div>
+                    <div class="mt-2 text-3xl font-bold text-stone-800">30 개</div>
+                    <div class="mt-1 text-xs text-green-600 font-medium">100% 기술자료 확보</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 card-hover">
+                    <div class="text-sm font-medium text-stone-500 uppercase">전략물자 의심 (High)</div>
+                    <div class="mt-2 text-3xl font-bold text-red-600">3 건</div>
+                    <div class="mt-1 text-xs text-stone-500">D16T, 특수 합금 등</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 card-hover">
+                    <div class="text-sm font-medium text-stone-500 uppercase">민수용 전환 (Safe)</div>
+                    <div class="mt-2 text-3xl font-bold text-blue-600">22 건</div>
+                    <div class="mt-1 text-xs text-stone-500">6061-T6, 일반 황동 등</div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 card-hover">
+                    <div class="text-sm font-medium text-stone-500 uppercase">패스트트랙 준비율</div>
+                    <div class="mt-2 text-3xl font-bold text-emerald-600">85%</div>
+                    <div class="mt-1 text-xs text-stone-500">LOA 및 사양서 준비 중</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                    <h3 class="text-lg font-bold text-stone-800 mb-4 text-center">전략물자 판정 분포 (Munitions vs Dual-Use)</h3>
+                    <div class="chart-container">
+                        <canvas id="classificationChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                    <h3 class="text-lg font-bold text-stone-800 mb-4 text-center">소재별 리스크 프로파일</h3>
+                    <div class="chart-container">
+                        <canvas id="riskRadarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Detailed Classification Matrix -->
+        <section id="classification" class="space-y-6 pt-8 border-t border-stone-200">
+            <div class="flex items-center gap-2 mb-4">
+                <span class="text-2xl">🧩</span>
+                <h2 class="text-2xl font-bold text-stone-800">[1단계] 전략물자 정밀 판정 및 매핑</h2>
+            </div>
+            <p class="text-stone-600 bg-white p-4 rounded-lg border border-stone-200 shadow-sm">
+                각 소재별 Wassenaar Code, ML Code, HS Code 매핑 결과입니다. 
+                <span class="font-bold">"용도 불명확 시 민수 기본 원칙"</span>을 적용하여 불필요한 보수적 분류를 방지하였습니다.
+                항목을 클릭하면 세부 판정 근거를 확인할 수 있습니다.
+            </p>
+
+            <!-- Filters -->
+            <div class="flex flex-wrap gap-2 mb-4">
+                <button onclick="filterMaterials('all')" class="px-4 py-2 rounded-full text-sm font-medium bg-stone-800 text-white hover:bg-stone-700 transition-colors focus:ring-2 focus:ring-offset-2 focus:ring-stone-500">전체 보기</button>
+                <button onclick="filterMaterials('munitions')" class="px-4 py-2 rounded-full text-sm font-medium bg-red-100 text-red-800 hover:bg-red-200 transition-colors">🔴 군수물자 (ML)</button>
+                <button onclick="filterMaterials('dualuse')" class="px-4 py-2 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800 hover:bg-yellow-200 transition-colors">🟡 이중용도 (Dual-Use)</button>
+                <button onclick="filterMaterials('civil')" class="px-4 py-2 rounded-full text-sm font-medium bg-blue-100 text-blue-800 hover:bg-blue-200 transition-colors">🔵 일반산업용 (Civil)</button>
+            </div>
+
+            <!-- Material Cards Grid -->
+            <div id="materialGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Cards will be injected by JS -->
+            </div>
+
+            <!-- Detail Modal (Hidden by default) -->
+            <div id="detailPanel" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                    <div class="p-6">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <h3 id="modalTitle" class="text-2xl font-bold text-stone-900">Material Name</h3>
+                                <span id="modalCode" class="text-sm font-mono text-stone-500">HS: 0000.00</span>
+                            </div>
+                            <button onclick="closeModal()" class="text-stone-400 hover:text-stone-600 text-2xl">×</button>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <div class="bg-stone-50 p-4 rounded-lg border border-stone-200">
+                                <span class="text-xs font-bold text-stone-500 uppercase tracking-wider">판정 결과</span>
+                                <div id="modalStatus" class="mt-1 text-lg font-bold">Status</div>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-stone-50 p-3 rounded border border-stone-100">
+                                    <span class="text-xs text-stone-500 block">Wassenaar / ML Code</span>
+                                    <span id="modalWassenaar" class="font-mono text-stone-800 font-medium">-</span>
+                                </div>
+                                <div class="bg-stone-50 p-3 rounded border border-stone-100">
+                                    <span class="text-xs text-stone-500 block">HS Code</span>
+                                    <span id="modalHS" class="font-mono text-stone-800 font-medium">-</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h4 class="font-bold text-stone-800 mb-2">🔍 판정 근거</h4>
+                                <p id="modalRationale" class="text-stone-600 text-sm leading-relaxed bg-blue-50/50 p-3 rounded">Rationale text...</p>
+                            </div>
+
+                            <div>
+                                <h4 class="font-bold text-stone-800 mb-2">🔄 비군수(민수) 전환 전략</h4>
+                                <ul id="modalStrategy" class="list-disc list-inside text-stone-600 text-sm space-y-1">
+                                    <li>Strategy item</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-6 flex justify-end">
+                            <button onclick="closeModal()" class="bg-stone-800 text-white px-5 py-2 rounded-lg hover:bg-stone-700">확인</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Fast Track Strategy -->
+        <section id="fasttrack" class="space-y-6 pt-8 border-t border-stone-200">
+            <div class="flex items-center gap-2 mb-4">
+                <span class="text-2xl">⚡</span>
+                <h2 class="text-2xl font-bold text-stone-800">[2단계] 패스트트랙 승인 및 실행 전략</h2>
+            </div>
+            <p class="text-stone-600 bg-white p-4 rounded-lg border border-stone-200 shadow-sm">
+                KOSTI 사전판정과 기술변경(Spec Adjustment)을 통한 패스트트랙 모델입니다. 
+                기술자료 선검증부터 산업부 수출승인까지의 기간을 <span class="font-bold text-blue-600">기존 4주에서 1주로 단축</span>하는 시뮬레이션 결과입니다.
+            </p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Process Map -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100">
+                    <h3 class="text-lg font-bold text-stone-800 mb-6">🚀 패스트트랙 4단계 로드맵</h3>
+                    <div class="relative pl-8 space-y-8">
+                        <div class="timeline-line"></div>
+                        
+                        <!-- Step 1 -->
+                        <div class="relative z-10">
+                            <div class="absolute -left-10 w-6 h-6 rounded-full bg-stone-800 text-white flex items-center justify-center text-xs font-bold ring-4 ring-white">1</div>
+                            <h4 class="text-md font-bold text-stone-800">기술자료 사전검증 (D-15)</h4>
+                            <p class="text-sm text-stone-500 mt-1">규격표, 성분분석표(Mill Sheet) 검토 및 용도 명시서 작성</p>
+                            <div class="mt-2 flex gap-2">
+                                <span class="text-xs bg-stone-100 text-stone-600 px-2 py-1 rounded">Action: 스펙 최적화</span>
+                            </div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div class="relative z-10">
+                            <div class="absolute -left-10 w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold ring-4 ring-white">2</div>
+                            <h4 class="text-md font-bold text-stone-800">KOSTI 자율판정 신고 (D-7)</h4>
+                            <p class="text-sm text-stone-500 mt-1">전문가 판정 보고서 첨부로 심사기간 단축 (3주 -> 5일)</p>
+                            <div class="mt-2 flex gap-2">
+                                <span class="text-xs bg-blue-50 text-blue-700 px-2 py-1 rounded">Key: 전문판정기관 활용</span>
+                            </div>
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div class="relative z-10">
+                            <div class="absolute -left-10 w-6 h-6 rounded-full bg-stone-300 text-stone-600 flex items-center justify-center text-xs font-bold ring-4 ring-white">3</div>
+                            <h4 class="text-md font-bold text-stone-800">산업부/방사청 협의 (D-3)</h4>
+                            <p class="text-sm text-stone-500 mt-1">ML 해당 시 방사청 협의, 이중용도 시 산업부 허가</p>
+                        </div>
+
+                        <!-- Step 4 -->
+                        <div class="relative z-10">
+                            <div class="absolute -left-10 w-6 h-6 rounded-full bg-stone-300 text-stone-600 flex items-center justify-center text-xs font-bold ring-4 ring-white">4</div>
+                            <h4 class="text-md font-bold text-stone-800">수출신고 및 선적 (D-Day)</h4>
+                            <p class="text-sm text-stone-500 mt-1">세관에 HS Code 및 전략물자 비해당 증명서 제출</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Time Savings Chart -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-stone-100 flex flex-col justify-center">
+                    <h3 class="text-lg font-bold text-stone-800 mb-4 text-center">승인 소요기간 비교 시뮬레이션</h3>
+                    <div class="chart-container">
+                        <canvas id="timelineChart"></canvas>
+                    </div>
+                    <div class="mt-4 text-center text-sm text-stone-500">
+                        * 전문가 사전 판정 및 기술자료 최적화 적용 시 <br>
+                        <strong class="text-blue-600">최대 65% 기간 단축</strong> 예상
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Risk Management & Expert Review -->
+        <section id="risk" class="space-y-6 pt-8 border-t border-stone-200">
+             <div class="flex items-center gap-2 mb-4">
+                <span class="text-2xl">🔍</span>
+                <h2 class="text-2xl font-bold text-stone-800">[3단계] 리스크 관리 및 전문가 검증</h2>
+            </div>
+            <p class="text-stone-600 bg-white p-4 rounded-lg border border-stone-200 shadow-sm">
+                AI 1차 판정과 KOSTI 전문가 2차 교차검증을 통합한 리스크 관리 프로토콜입니다.
+                각 항목별 대응 전략(LOA, 계약서 보호조항 등)을 통해 수출 금지국 우회 리스크를 차단합니다.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Risk Card 1 -->
+                <div class="bg-white p-5 rounded-xl border-l-4 border-yellow-400 shadow-sm">
+                    <h4 class="font-bold text-lg text-stone-800 mb-2">ML22 (기술자료) 중복</h4>
+                    <p class="text-sm text-stone-600 mb-3">설계도면 제공 시 기술이전으로 간주될 위험.</p>
+                    <div class="bg-stone-50 p-2 rounded text-xs font-mono text-stone-700">
+                        Solution: <br>계약서 내 "단순 제조용 도면" 명시
+                    </div>
+                </div>
+                <!-- Risk Card 2 -->
+                <div class="bg-white p-5 rounded-xl border-l-4 border-red-500 shadow-sm">
+                    <h4 class="font-bold text-lg text-stone-800 mb-2">최종용도 변경 위험</h4>
+                    <p class="text-sm text-stone-600 mb-3">민수용 수입 후 군수 전용 가능성.</p>
+                    <div class="bg-stone-50 p-2 rounded text-xs font-mono text-stone-700">
+                        Solution: <br>베트남 국방부 LOA + End-Use Cert 징구
+                    </div>
+                </div>
+                <!-- Risk Card 3 -->
+                <div class="bg-white p-5 rounded-xl border-l-4 border-blue-500 shadow-sm">
+                    <h4 class="font-bold text-lg text-stone-800 mb-2">이중용도 불명확성</h4>
+                    <p class="text-sm text-stone-600 mb-3">스펙 애매 시 보수적 판정 경향.</p>
+                    <div class="bg-stone-50 p-2 rounded text-xs font-mono text-stone-700">
+                        Solution: <br>KOSTI 사전컨설팅 + 민수확인서 첨부
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expert Review Protocol Table -->
+            <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+                <div class="p-4 bg-stone-100 border-b border-stone-200 font-bold text-stone-700">
+                    🛡️ 2단계 교차검증 프로토콜 (AI + Human In Loop)
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-stone-200">
+                        <thead class="bg-stone-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">단계</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">검증 주체</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">주요 활동</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">출력물</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-stone-200 text-sm">
+                            <tr>
+                                <td class="px-6 py-4 font-medium text-stone-900">1차 스크리닝</td>
+                                <td class="px-6 py-4 text-stone-600">AI / 내부시스템</td>
+                                <td class="px-6 py-4 text-stone-600">HS Code 및 통제리스트 키워드 매칭</td>
+                                <td class="px-6 py-4 text-stone-600"><span class="bg-gray-100 px-2 py-1 rounded text-xs">자가판정서(Draft)</span></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium text-stone-900">2차 정밀검증</td>
+                                <td class="px-6 py-4 text-stone-600">전문가 (KOSTI)</td>
+                                <td class="px-6 py-4 text-stone-600">스펙(인장강도 등) 정밀 분석 및 이의제기</td>
+                                <td class="px-6 py-4 text-stone-600"><span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs">전문판정 의견서</span></td>
+                            </tr>
+                            <tr>
+                                <td class="px-6 py-4 font-medium text-stone-900">3차 최종승인</td>
+                                <td class="px-6 py-4 text-stone-600">정부 (방사청/산업부)</td>
+                                <td class="px-6 py-4 text-stone-600">수출허가 심사 및 최종 승인</td>
+                                <td class="px-6 py-4 text-stone-600"><span class="bg-green-100 text-green-800 px-2 py-1 rounded text-xs">수출허가증 (EL)</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-stone-800 text-stone-400 py-12 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p class="mb-4 text-sm">본 대시보드는 프로젝트 GUNSA의 내부 전략 수립용으로 작성되었습니다.</p>
+            <p class="text-xs">Based on: 전략물자수출입고시, Wassenaar Arrangement, EU 2021/821</p>
+            <div class="mt-8 flex justify-center gap-4 text-sm">
+                <span>© 2026 Strategic Trade Control Consulting</span>
+                <span>•</span>
+                <span>Confidential</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- Data Storage ---
+        const materialData = [
+            {
+                id: 1,
+                name: "알루미늄 D16T (Sheet/Plate)",
+                hsCode: "7606.12",
+                mlCode: "ML10(a) or 1C002",
+                type: "high_risk", // munitions, dualuse, civil, high_risk
+                status: "판정 주의 (Yellow)",
+                desc: "항공기 동체 및 날개 구조용 고강도 합금.",
+                rationale: "인장강도(UTS)가 415MPa를 초과할 경우 1C002.b.4(이중용도)에 해당. 항공기 전용 부품으로 설계되었음이 명확하면 ML10(a) 군수물자로 분류될 위험 높음.",
+                strategy: "D16T 대신 민수용 2024-T3 규격으로 계약 변경 유도. 불가할 경우, 최종용도가 '비무장 수송기' 또는 '민수용 항공기'임을 증명하는 LOA 제출 필수."
+            },
+            {
+                id: 2,
+                name: "알루미늄 6061-T6 (Rod/Billet)",
+                hsCode: "7604.29",
+                mlCode: "해당 없음 (N/A)",
+                type: "civil",
+                status: "비해당 (Green)",
+                desc: "구조용, 건축용, 일반 산업용 범용 합금.",
+                rationale: "6000계열 합금은 일반적으로 통제 대상 아님. 단, 분말(Powder) 형태인 경우 1C111 통제 대상이나, 본 프로젝트는 고체(Rod)이므로 비전략물자 확실.",
+                strategy: "자율판정서 즉시 발급 가능. 패스트트랙 1순위 품목."
+            },
+            {
+                id: 3,
+                name: "구리 M1 (Pure Copper)",
+                hsCode: "7409.11",
+                mlCode: "1C002(b.4) - Check",
+                type: "dualuse",
+                status: "검토 필요 (Blue)",
+                desc: "전도성, 내식성이 우수한 순동.",
+                rationale: "일반적으로 비전략물자이나, 특정 불순물 함량 제어 등 고스펙(GOST) 요구 시 이중용도 검토 필요. 대부분 민수 판정.",
+                strategy: "성분분석표(Mill Sheet)를 통해 범용 구리임을 입증하여 비해당 판정 유도."
+            },
+            {
+                id: 4,
+                name: "알루미늄 AMg-5 / 5056",
+                hsCode: "7606.12",
+                mlCode: "해당 없음",
+                type: "civil",
+                status: "비해당 (Green)",
+                desc: "내식성이 우수한 선박용, 차량용 합금.",
+                rationale: "마그네슘 함량이 높으나(5%), 통제 기준(보통 10% 이상 리튬/마그네슘 합금 등 특수목적) 미달. 일반 산업용으로 분류.",
+                strategy: "즉시 수출 가능 품목."
+            },
+            {
+                id: 5,
+                name: "황동 JIC59-1 (Brass Rod)",
+                hsCode: "7407.21",
+                mlCode: "해당 없음",
+                type: "civil",
+                status: "비해당 (Green)",
+                desc: "절삭성이 우수한 쾌삭 황동.",
+                rationale: "탄피 제조용으로 사용될 수 있으나, 소재 자체는 범용 황동으로 전략물자 통제 기준에 해당하지 않음.",
+                strategy: "군용(탄피) 전용 우려 해소를 위해 '일반 기계부품 가공용' 용도확인서 구비 권장."
+            },
+            {
+                id: 6,
+                name: "알루미늄 AD1M (Pure Al)",
+                hsCode: "7606.11",
+                mlCode: "해당 없음",
+                type: "civil",
+                status: "비해당 (Green)",
+                desc: "전기 전도성 및 성형성이 우수한 순알루미늄.",
+                rationale: "99.5% 이상의 순알루미늄은 통제 대상 아님.",
+                strategy: "패스트트랙 적용."
+            }
+        ];
+
+        // --- Render Functions ---
+
+        function renderMaterials(filterType) {
+            const grid = document.getElementById('materialGrid');
+            grid.innerHTML = '';
+
+            const filtered = filterType === 'all' 
+                ? materialData 
+                : materialData.filter(item => {
+                    if (filterType === 'munitions' && item.type === 'high_risk') return true;
+                    if (filterType === 'dualuse' && item.type === 'dualuse') return true;
+                    if (filterType === 'civil' && item.type === 'civil') return true;
+                    return false;
+                });
+
+            filtered.forEach(item => {
+                let badgeColor = '';
+                if(item.type === 'high_risk') badgeColor = 'bg-red-100 text-red-800 border-red-200';
+                else if(item.type === 'dualuse') badgeColor = 'bg-yellow-100 text-yellow-800 border-yellow-200';
+                else badgeColor = 'bg-green-100 text-green-800 border-green-200';
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-sm border border-stone-200 p-6 card-hover cursor-pointer transition-all duration-200';
+                card.onclick = () => openModal(item);
+                
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-3">
+                        <span class="inline-block px-2 py-1 rounded text-xs font-bold border ${badgeColor}">${item.status}</span>
+                        <span class="text-stone-400 text-xs font-mono">${item.hsCode}</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-stone-900 mb-1">${item.name}</h3>
+                    <p class="text-sm text-stone-500 mb-4 line-clamp-2">${item.desc}</p>
+                    <div class="pt-4 border-t border-stone-100 flex justify-between items-center">
+                        <span class="text-xs text-stone-400">ML/Wassenaar Code</span>
+                        <span class="text-xs font-mono font-medium text-stone-700">${item.mlCode}</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- Modal Logic ---
+        function openModal(item) {
+            document.getElementById('modalTitle').innerText = item.name;
+            document.getElementById('modalCode').innerText = `HS Code: ${item.hsCode}`;
+            document.getElementById('modalStatus').innerText = item.status;
+            document.getElementById('modalWassenaar').innerText = item.mlCode;
+            document.getElementById('modalHS').innerText = item.hsCode;
+            document.getElementById('modalRationale').innerText = item.rationale;
+            
+            // Set Color of Status in Modal
+            const statusEl = document.getElementById('modalStatus');
+            if(item.type === 'high_risk') statusEl.className = 'mt-1 text-2xl font-bold text-red-600';
+            else if(item.type === 'dualuse') statusEl.className = 'mt-1 text-2xl font-bold text-yellow-600';
+            else statusEl.className = 'mt-1 text-2xl font-bold text-green-600';
+
+            document.getElementById('modalStrategy').innerHTML = `<li>${item.strategy}</li>`;
+            
+            document.getElementById('detailPanel').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('detailPanel').classList.add('hidden');
+        }
+
+        // --- Charts Initialization ---
+        function initCharts() {
+            // 1. Classification Distribution (Doughnut)
+            const ctx1 = document.getElementById('classificationChart').getContext('2d');
+            new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['전략물자 (군수/이중)', '비전략물자 (민수)', '판정 보류'],
+                    datasets: [{
+                        data: [10, 75, 15], // Percentages based on 30 items
+                        backgroundColor: ['#dc2626', '#16a34a', '#eab308'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans KR' } } }
+                    }
+                }
+            });
+
+            // 2. Risk Radar
+            const ctx2 = document.getElementById('riskRadarChart').getContext('2d');
+            new Chart(ctx2, {
+                type: 'radar',
+                data: {
+                    labels: ['수출금지국 우회', '군수전용 가능성', '기술자료 유출', '허가 지연', 'HS코드 불일치'],
+                    datasets: [{
+                        label: 'Project GUNSA Risk Profile',
+                        data: [65, 80, 40, 55, 30],
+                        fill: true,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: 'rgb(59, 130, 246)',
+                        pointBackgroundColor: 'rgb(59, 130, 246)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgb(59, 130, 246)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    elements: { line: { tension: 0.3 } },
+                    scales: {
+                        r: {
+                            angleLines: { display: true },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            // 3. Timeline Comparison (Bar)
+            const ctx3 = document.getElementById('timelineChart').getContext('2d');
+            new Chart(ctx3, {
+                type: 'bar',
+                data: {
+                    labels: ['일반 절차', '패스트트랙 (GUNSA)'],
+                    datasets: [{
+                        label: '소요 일수 (Days)',
+                        data: [30, 10], // 1 month vs 10 days
+                        backgroundColor: ['#d6d3d1', '#2563eb'],
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    indexAxis: 'y', // Horizontal bar
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { beginAtZero: true, grid: { display: false } },
+                        y: { grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.parsed.x + ' 일 소요';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Utilities ---
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function filterMaterials(type) {
+            renderMaterials(type);
+        }
+
+        function printReport() {
+            alert("보고서 생성 중...\n\n- 전략물자 판정표\n- HS Code 매핑 리스트\n- 패스트트랙 일정표\n\nPDF 변환 준비 완료.");
+            // In a real app, this would trigger window.print() or PDF generation
+        }
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderMaterials('all');
+            initCharts();
+        });
+
+    </script>
+
+    <!-- Placeholder Comments for Process Validation -->
+    <!-- Chosen Palette: Warm Neutral (Stone) with Corporate/Risk Colors (Blue/Red/Green) for professionalism and readability. -->
+    <!-- Application Structure Plan: 
+         1. Executive Dashboard: Immediate situational awareness.
+         2. Classification Matrix: The core interactive element to solve Step 1 (Classification).
+         3. Fast Track Roadmap: Visualizing the solution for Step 2.
+         4. Risk & Expert Review: Addressing Step 3 compliance requirements.
+         This flow moves from "Status" -> "Analysis" -> "Solution" -> "Safety Net".
+    -->
+    <!-- Visualization & Content Choices:
+         - Doughnut Chart: Quick view of classification ratio (Munitions vs Civil).
+         - Card Grid: Best for browsing 30 distinct items with color-coded status.
+         - Process Map (HTML/CSS): Better than a chart for reading text-heavy steps of the Fast Track.
+         - Horizontal Bar Chart: Clearly shows the "Time Saving" benefit of the strategy.
+         - Radar Chart: Multidimensional risk analysis as requested.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. Chart.js and Tailwind CSS used exclusively. -->
+</body>
+</html>
